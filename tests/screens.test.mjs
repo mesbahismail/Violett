@@ -55,10 +55,10 @@ test("product search can find a specific product or show an empty state", () => 
   const empty = render(screens.ProductsScreen, { search: "not-a-product", products: screens.productData, onCreate: noop });
   assert.ok(empty.includes("No products found"));
 });
-test("wallet renders balance, performance, top five products, and payouts", () => {
+test("wallet renders balance, performance, top ten products, and payouts", () => {
   const html = render(screens.WalletScreen, { products: screens.productData });
   for (const title of ["Balance", "Performance", "Best performing products", "Payout history"]) assert.ok(html.includes(title));
-  assert.equal((html.match(/class="best-product"/g) ?? []).length, 5);
+  assert.equal((html.match(/class="best-product"/g) ?? []).length, 10);
   assert.ok(!html.includes("My Cards"));
 });
 test("analytics contains both original widgets and both additional charts", () => {

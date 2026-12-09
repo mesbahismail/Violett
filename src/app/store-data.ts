@@ -57,21 +57,54 @@ export function shiftCalendar(anchor: Date, mode: CalendarMode, direction: numbe
   return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + direction * (mode === "Week" ? 7 : 1));
 }
 
-export function storeOverview(orders: StoreOrder[], products: { name: string; stock: number }[]) {
-  const latestOrder = [...orders].sort((a, b) => +new Date(b.placedAt) - +new Date(a.placedAt))[0];
-  const anchor = latestOrder ? new Date(latestOrder.placedAt) : new Date();
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 6 + index);
-    const matching = orders.filter(order => order.placedAt.slice(0, 10) === dateKey(date));
-    return { date: dateKey(date), label: date.toLocaleDateString("en-GB", { weekday: "short" }), orders: matching.length, sales: matching.filter(order => order.status !== "Cancelled").reduce((sum, order) => sum + order.total, 0) };
+export type DateRange = { start: Date; end: Date };
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const daySales = (matching: StoreOrder[]) => matching.filter(order => order.status !== "Cancelled").reduce((sum, order) => sum + order.total, 0);
+
+/** The store's "today": the day of its latest order, so the demo data, activity feed and date picker agree. Falls back to the real date. */
+export function storeToday(orders: StoreOrder[]) {
+  const latest = orders.reduce<string | undefined>((max, order) => !max || order.placedAt > max ? order.placedAt : max, undefined);
+  return startOfDay(latest ? new Date(latest) : new Date());
+}
+
+/** Chart buckets for a period: eight 3-hour slots when it is a single day, otherwise days (grouped so there are at most 31 bars). */
+export function periodBuckets(orders: StoreOrder[], range: DateRange) {
+  const [first, last] = [startOfDay(range.start), startOfDay(range.end)].sort((a, b) => +a - +b);
+  if (+first === +last) {
+    const day = orders.filter(order => order.placedAt.slice(0, 10) === dateKey(first));
+    return Array.from({ length: 8 }, (_, index) => {
+      const hour = String(index * 3).padStart(2, "0");
+      const matching = day.filter(order => Math.floor(new Date(order.placedAt).getHours() / 3) === index);
+      return { date: `${dateKey(first)}T${hour}`, label: hour, showLabel: true, orders: matching.length, sales: daySales(matching) };
+    });
+  }
+  const dayCount = Math.round((+last - +first) / 86400000) + 1;
+  const step = Math.ceil(dayCount / 31);
+  const count = Math.ceil(dayCount / step);
+  const labelEvery = Math.ceil(count / 7);
+  return Array.from({ length: count }, (_, index) => {
+    const from = new Date(first.getFullYear(), first.getMonth(), first.getDate() + index * step);
+    const to = new Date(Math.min(+new Date(from.getFullYear(), from.getMonth(), from.getDate() + step - 1), +last));
+    const matching = orders.filter(order => order.placedAt.slice(0, 10) >= dateKey(from) && order.placedAt.slice(0, 10) <= dateKey(to));
+    const label = step > 1 ? from.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : dayCount <= 7 ? from.toLocaleDateString("en-GB", { weekday: "short" }) : String(from.getDate());
+    return { date: dateKey(from), label, showLabel: index % labelEvery === 0, orders: matching.length, sales: daySales(matching) };
   });
-  const periodOrders = orders.filter(order => days.some(day => day.date === order.placedAt.slice(0, 10)));
+}
+
+/** Store figures for a period (default: the 7 days ending on the store's today). */
+export function storeOverview(orders: StoreOrder[], products: { name: string; stock: number }[], range?: DateRange) {
+  const today = storeToday(orders);
+  const period = range ?? { start: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6), end: today };
+  const days = periodBuckets(orders, period);
+  const [from, to] = [dateKey(period.start), dateKey(period.end)].sort();
+  const periodOrders = orders.filter(order => order.placedAt.slice(0, 10) >= from && order.placedAt.slice(0, 10) <= to);
   const completedSales = periodOrders.filter(order => order.status !== "Cancelled");
   const grossSales = completedSales.reduce((sum, order) => sum + order.total, 0);
   const delivered = completedSales.filter(order => order.status === "Delivered").length;
   return {
     latestSale: completedSales.sort((a, b) => +new Date(b.placedAt) - +new Date(a.placedAt))[0],
     days,
+    hourly: dateKey(period.start) === dateKey(period.end),
     totalOrders: periodOrders.length,
     successfulOrders: completedSales.length,
     grossSales,

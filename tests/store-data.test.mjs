@@ -113,3 +113,32 @@ test("year view lists twelve months and navigates across years", () => {
   assert.equal(dateKey(shiftCalendar(anchor, "Year", -1)), "2025-01-01");
   assert.equal(dateKey(anchor), "2026-11-03");
 });
+
+test("store today is the day of the latest order, falling back to the real date", () => {
+  assert.equal(dateKey(api.storeToday(initialOrders)), "2026-10-27");
+  assert.equal(dateKey(api.storeToday([])), dateKey(new Date()));
+});
+test("a single-day period is charted in eight 3-hour slots", () => {
+  const day = new Date(2026, 9, 26);
+  const result = api.storeOverview(initialOrders, [], { start: day, end: day });
+  assert.equal(result.hourly, true);
+  assert.deepEqual(result.days.map(slot => slot.label), ["00", "03", "06", "09", "12", "15", "18", "21"]);
+  // #237 at 09:10 ($130) and #238 at 14:30 ($195).
+  assert.equal(result.days[3].orders, 1); assert.equal(result.days[3].sales, 130);
+  assert.equal(result.days[4].orders, 1); assert.equal(result.days[4].sales, 195);
+  assert.equal(result.totalOrders, 2); assert.equal(result.grossSales, 325);
+});
+test("multi-day periods chart one bar per day, grouped for long ranges", () => {
+  const week = api.storeOverview(initialOrders, [], { start: new Date(2026, 9, 21), end: new Date(2026, 9, 27) });
+  assert.equal(week.hourly, false); assert.equal(week.days.length, 7);
+  assert.ok(week.days.every(day => day.showLabel));
+  const month = api.periodBuckets(initialOrders, { start: new Date(2026, 9, 1), end: new Date(2026, 9, 31) });
+  assert.equal(month.length, 31); assert.equal(month.filter(day => day.showLabel).length, 7);
+  const quarter = api.periodBuckets(initialOrders, { start: new Date(2026, 7, 1), end: new Date(2026, 9, 31) });
+  assert.ok(quarter.length <= 31);
+  assert.equal(quarter.reduce((sum, bucket) => sum + bucket.orders, 0), initialOrders.length);
+});
+test("the overview only counts orders inside the chosen period", () => {
+  const result = api.storeOverview(initialOrders, [], { start: new Date(2026, 9, 27), end: new Date(2026, 9, 27) });
+  assert.equal(result.totalOrders, 1); assert.equal(result.latestSale.id, "#239"); assert.equal(result.processing, 1);
+});
