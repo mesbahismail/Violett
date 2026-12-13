@@ -10,6 +10,8 @@
 > **Enjoying this freebie?** [Support us with a donation on PayPal](https://paypal.me/mesbahlab). Your tip keeps designs free for everyone.
 <!-- /mesbah-lab-credit -->
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmesbahismail%2FViolett)
+
 A responsive store manager with a charcoal theme, Inter typography, and violet accents. The workspace includes store activity, searchable orders and full-height detail panels, a 12-product photo catalog with grid/list views and pagination, wallet performance and payouts, analytics, customer support tickets, a year/month/week/day calendar, and a searchable help center. Support, settings, and help use a shared content-first layout with navigation on the left. Wallet and analytics share a 60/40 widget-height split. The header Add menu opens product, event, ticket, and dashboard-widget creation. Activity opens in an anchored popover. Support includes solve/reopen, archive/restore, edit, and delete with undo. Interface icons are from [Lucide](https://lucide.dev/).
 
 The app currently uses sample data. New products, order status changes, support replies, and calendar events are kept for the current session; payments, email delivery, and a backend are not connected.
